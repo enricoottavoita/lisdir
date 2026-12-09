@@ -76,7 +76,7 @@ fn walk_log(what: &str) {
 fn refresh(vol: Shared, mut stale: bool, busy: Arc<AtomicUsize>) {
     let root = vol.read().unwrap().root.clone();
     let mut wait = engine::WALK_INTERVAL;
-    // started before a walk: what changes during it is applied after it
+    // started before a walk, so that what changes during it is not missed
     let mut changes = engine::watch(&root);
     let mut reports = engine::reported(&root); // it may accept a watch and never report anything
     loop {
@@ -90,22 +90,64 @@ fn refresh(vol: Shared, mut stale: bool, busy: Arc<AtomicUsize>) {
             };
             let started = std::time::Instant::now();
             walk_log(&format!("{root} start"));
-            let w = engine::walk(&root, streamed.then_some(&*vol), room);
-            walk_log(&format!("{root} dirs={} failed={} took={}s {}", w.dirs, w.failed, started.elapsed().as_secs(), if w.reliable() { "ok" } else { "rejected" }));
-            if w.reliable() {
-                {
-                    let mut v = vol.write().unwrap();
-                    if !streamed {
-                        v.idx = w.idx;
-                    }
-                    v.dirty = true;
+            let (tx, done) = std::sync::mpsc::channel();
+            {
+                let (root, vol) = (root.clone(), vol.clone());
+                std::thread::spawn(move || {
+                    let _ = tx.send(engine::walk(&root, streamed.then_some(&*vol), room));
+                });
+            }
+            // A walk can take long: what changes meanwhile is applied at once, and again once the walk's index replaces
+            // the old one (the walk may have read that folder before the change).
+            let (mut during, mut overflow) = (std::collections::HashSet::new(), false);
+            let w = loop {
+                match done.recv_timeout(std::time::Duration::from_secs(5)) {
+                    Ok(w) => break Some(w),
+                    Err(RecvTimeoutError::Disconnected) => break None,
+                    // a folder read that never returns: give up on that walk, its thread stays stuck but harmless
+                    Err(RecvTimeoutError::Timeout) if started.elapsed() > engine::WALK_LIMIT + engine::RETRY_INTERVAL => break None,
+                    Err(RecvTimeoutError::Timeout) => {}
                 }
-                let _ = engine::save_shared(&vol);
-                let watched = reports && changes.is_some();
-                wait = engine::next_walk(if watched { engine::WATCHED_WALK_INTERVAL } else { engine::WALK_INTERVAL }, started.elapsed());
-            } else {
-                // share offline or drive unplugged: keep the old results (and cache) and retry soon
-                wait = engine::RETRY_INTERVAL;
+                for c in changes.iter().flat_map(|rx| rx.try_iter()) {
+                    if !reports {
+                        reports = true;
+                        engine::set_reported(&root);
+                    }
+                    match c {
+                        Some(p) if during.len() < engine::MAX_CHANGES => {
+                            engine::refresh_path(&vol, &p);
+                            during.insert(p);
+                        }
+                        _ => overflow = true,
+                    }
+                }
+            };
+            match w {
+                Some(w) if w.reliable() => {
+                    walk_log(&format!("{root} dirs={} failed={} took={}s ok", w.dirs, w.failed, started.elapsed().as_secs()));
+                    {
+                        let mut v = vol.write().unwrap();
+                        if !streamed {
+                            v.idx = w.idx;
+                        }
+                        v.dirty = true;
+                    }
+                    during.iter().for_each(|p| engine::refresh_path(&vol, p));
+                    let _ = engine::save_shared(&vol);
+                    let watched = reports && changes.is_some();
+                    wait = engine::next_walk(if watched { engine::WATCHED_WALK_INTERVAL } else { engine::WALK_INTERVAL }, started.elapsed());
+                    if overflow {
+                        wait = std::time::Duration::ZERO; // too much changed during the walk to follow: walk again
+                    }
+                }
+                w => {
+                    walk_log(&match w {
+                        Some(w) => format!("{root} dirs={} failed={} took={}s rejected", w.dirs, w.failed, started.elapsed().as_secs()),
+                        None => format!("{root} abandoned after {}s", started.elapsed().as_secs()),
+                    });
+                    // share offline, drive unplugged or a walk that hung: keep the old results (and cache) and retry soon
+                    wait = engine::RETRY_INTERVAL;
+                }
             }
             busy.fetch_sub(1, Ordering::SeqCst);
         }

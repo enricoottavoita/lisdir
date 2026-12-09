@@ -13,7 +13,7 @@ use std::{
     path::PathBuf,
     ptr::{null, null_mut},
     sync::{atomic::{AtomicU64, AtomicUsize, Ordering::SeqCst}, mpsc::{channel, Receiver}, Mutex, RwLock},
-    time::{Duration, UNIX_EPOCH},
+    time::{Duration, Instant, UNIX_EPOCH},
 };
 use windows_sys::Win32::{
     Foundation::{CloseHandle, HANDLE, INVALID_HANDLE_VALUE},
@@ -47,6 +47,9 @@ pub fn reported(root: &str) -> bool {
 pub fn set_reported(root: &str) {
     let _ = std::fs::write(cache_path(root).with_extension("watch"), b"");
 }
+
+/// A walk still running after this is given up and started again (see `walk`).
+pub const WALK_LIMIT: Duration = Duration::from_secs(3 * 3600);
 
 /// More changed paths than this at once are left to a walk.
 pub const MAX_CHANGES: usize = 1000;
@@ -83,17 +86,20 @@ impl Walk {
 /// With `stream` (a volume that has no index yet) each folder's entries go straight into that volume, so results
 /// show up while the first walk is still running; the returned `idx` is then empty.
 /// `room` is the index to fill: `Index::sized_like` the last one, when there is one.
+/// Past `WALK_LIMIT` the walk stops reading and reports itself unreliable, so the caller keeps the old index. A
+/// folder read that never returns (a share gone after a sleep) still holds its thread: the caller does not wait for it.
 pub fn walk(root: &str, stream: Option<&RwLock<Volume>>, room: Index) -> Walk {
-    walk_with(root, stream, room, &rules::active())
+    walk_with(root, stream, room, &rules::active(), Some(Instant::now() + WALK_LIMIT))
 }
 
-pub(super) fn walk_with(root: &str, stream: Option<&RwLock<Volume>>, room: Index, act: &rules::Active) -> Walk {
+pub(super) fn walk_with(root: &str, stream: Option<&RwLock<Volume>>, room: Index, act: &rules::Active, deadline: Option<Instant>) -> Walk {
     let idx = Mutex::new(room);
     let next_id = AtomicU64::new(1);
     let queue = Mutex::new(vec![(0u64, PathBuf::from(format!("{root}\\")), false)]);
     let need_path = act.skip.has_paths() || act.hide.has_paths();
     let pending = AtomicUsize::new(1); // directories queued or being read
     let (dirs, failed) = (AtomicUsize::new(0), AtomicUsize::new(0));
+    let late = || deadline.is_some_and(|d| Instant::now() > d);
     std::thread::scope(|s| {
         for _ in 0..16 {
             s.spawn(|| loop {
@@ -107,6 +113,11 @@ pub(super) fn walk_with(root: &str, stream: Option<&RwLock<Volume>>, room: Index
                 };
                 let mut found = vec![];
                 dirs.fetch_add(1, SeqCst);
+                if late() {
+                    failed.fetch_add(1, SeqCst); // drain the queue without reading
+                    pending.fetch_sub(1, SeqCst);
+                    continue;
+                }
                 match std::fs::read_dir(&dir) {
                     Ok(rd) => {
                         for e in rd.flatten() {
@@ -137,6 +148,7 @@ pub(super) fn walk_with(root: &str, stream: Option<&RwLock<Volume>>, room: Index
                     }
                 }
                 match stream {
+                    Some(_) if late() => {} // a read that returned after the walk was given up: its caller has moved on
                     Some(v) => v.write().unwrap().idx.extend(found),
                     None => idx.lock().unwrap().extend(found),
                 }
@@ -282,7 +294,7 @@ pub(super) fn refresh_path_with(vol: &RwLock<Volume>, rel: &str, act: &rules::Ac
         return;
     }
     // a new folder, or one renamed or moved here: nothing is reported for what it holds
-    let below = if is_dir { walk_with(&full, None, Index::new(), act).idx } else { Index::new() };
+    let below = if is_dir { walk_with(&full, None, Index::new(), act, None).idx } else { Index::new() };
     let size = if is_dir { below.iter().filter(|(_, e)| e.parent == 0).map(|(_, e)| e.size).sum() } else { m.len() };
     let mut v = vol.write().unwrap();
     let idx = &mut v.idx;

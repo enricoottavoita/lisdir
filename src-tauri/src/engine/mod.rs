@@ -15,7 +15,7 @@ pub use drives::{drives, is_network_drive, walk_roots};
 pub use index::{full_path, Index};
 pub use search::{highlight, name_bonus, score, search, FIRST};
 pub use usn::{filetime_to_unix, read_changes, scan_volume};
-pub use walk::{next_walk, open_walk, refresh_path, reported, set_reported, walk, watch, MAX_CHANGES, RETRY_INTERVAL, WALK_INTERVAL, WATCHED_WALK_INTERVAL};
+pub use walk::{next_walk, open_walk, refresh_path, reported, set_reported, walk, watch, MAX_CHANGES, RETRY_INTERVAL, WALK_LIMIT, WALK_INTERVAL, WATCHED_WALK_INTERVAL};
 /// CREATE_NO_WINDOW: no console flash for a child process.
 pub const NO_WINDOW: u32 = 0x0800_0000;
 

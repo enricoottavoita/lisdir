@@ -282,12 +282,23 @@ fn walk_skips_and_hides() {
         std::fs::write(root.join(f), b"x").unwrap();
     }
     let r = root.to_str().unwrap();
-    let w = walk_with(r, None, Index::new(), &rules(&["node_modules", "*.tmp"], &["private"]));
+    let w = walk_with(r, None, Index::new(), &rules(&["node_modules", "*.tmp"], &["private"]), None);
     let names: Vec<&str> = w.idx.iter_named().map(|(_, _, n)| n).collect();
     assert!(!names.contains(&"node_modules") && !names.contains(&"b.js") && !names.contains(&"d.tmp"));
     let hidden: Vec<&str> = w.idx.iter_named().filter(|(_, e, _)| e.hidden).map(|(_, _, n)| n).collect();
     assert_eq!(hidden.len(), 3); // private, deep, c.txt
     assert!(names.contains(&"a.txt") && names.contains(&"c.txt"));
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
+fn a_walk_past_its_deadline_is_not_trusted() {
+    let root = std::env::temp_dir().join("lisdir_late_walk");
+    std::fs::create_dir_all(root.join("a/b")).unwrap();
+    let (r, act) = (root.to_str().unwrap(), rules(&[], &[]));
+    assert!(walk_with(r, None, Index::new(), &act, Some(std::time::Instant::now() + std::time::Duration::from_secs(60))).reliable());
+    let late = walk_with(r, None, Index::new(), &act, Some(std::time::Instant::now() - std::time::Duration::from_secs(1)));
+    assert!(!late.reliable() && late.idx.is_empty());
     std::fs::remove_dir_all(&root).unwrap();
 }
 
@@ -321,7 +332,7 @@ fn reported_changes_reach_the_index() {
     std::fs::write(root.join("sub/old.txt"), b"12345").unwrap();
     let r = root.to_str().unwrap();
     let act = rules(&["*.tmp"], &["private"]);
-    let v = walk_with(r, None, Index::new(), &act);
+    let v = walk_with(r, None, Index::new(), &act, None);
     let vol = RwLock::new(Volume { root: r.into(), walk: true, idx: v.idx, journal_id: 0, next_usn: 0, dirty: false });
     let changes = watch(r).unwrap();
     // the watch counts from its first call, in its own thread: touch a file until it is seen
@@ -365,7 +376,7 @@ fn reported_changes_reach_the_index() {
     assert_eq!((vol.read().unwrap().idx.len(), sub_size()), (2, 7));
 
     // a walk gives the same totals as all of the above
-    let again = walk_with(r, None, vol.read().unwrap().idx.sized_like(), &act).idx;
+    let again = walk_with(r, None, vol.read().unwrap().idx.sized_like(), &act, None).idx;
     assert_eq!(again.at(&find(&again, "sub").unwrap()).size, 7);
     drop(changes);
     std::fs::remove_dir_all(&root).unwrap();

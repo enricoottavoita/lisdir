@@ -10,6 +10,13 @@ when releasing.
 
 ## [Unreleased]
 
+## [0.18.11] - 2026-12-09
+
+### Fixed
+- A network share could stop updating for days: a walk stuck on a folder that never answered (a share gone after
+  a sleep) held everything back, including the changes the share reported. A walk now gives up after 3 hours and
+  starts again, and the changes a share reports during a walk are applied at once instead of after it.
+
 ## [0.18.10] - 2026-12-09
 
 ### Added
