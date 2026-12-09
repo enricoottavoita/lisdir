@@ -266,6 +266,9 @@ unsafe fn show(s: &mut Bar) {
         return;
     }
     FOCUSED.store(false, SeqCst);
+    // Windows trims the idle helper's memory, so the first search after a pause paged the index back in (~0.5 s
+    // instead of ~50 ms). A throwaway search while the bar opens does that before the first key is typed.
+    std::thread::spawn(|| crate::service::query_n("e", 1));
     crate::reload_apps(crate::app());
     s.menu = None;
     s.icons.retain(|_, v| v.is_some()); // what failed is tried again

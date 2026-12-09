@@ -10,6 +10,12 @@ when releasing.
 
 ## [Unreleased]
 
+## [0.18.9] - 2026-12-09
+
+### Fixed
+- The first search after lisdir sat idle took about half a second, because Windows had paged the helper's index
+  out of memory. Opening the bar now brings it back while you start typing.
+
 ## [0.18.8] - 2026-11-20
 
 ### Changed
