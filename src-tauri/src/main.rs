@@ -62,6 +62,17 @@ fn app() -> &'static App {
 /// Keep a network volume current: apply the changes the share reports, and re-walk it now and then, since a server does not
 /// always tell. It is searchable from the cache (or empty) right away; a first walk of a big share can take minutes.
 /// The cache is written by the walks only: a start walks again unless the last one was minutes ago.
+/// One line per network walk in walk.log: a share whose results never update shows why (a walk that is rejected, or
+/// one that never ends).
+// ponytail: grows ~2 KB a day and is never trimmed; trim it if that ever matters
+fn walk_log(what: &str) {
+    use std::io::Write;
+    let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(engine::data_dir().join("walk.log")) {
+        let _ = writeln!(f, "{secs} {what}");
+    }
+}
+
 fn refresh(vol: Shared, mut stale: bool, busy: Arc<AtomicUsize>) {
     let root = vol.read().unwrap().root.clone();
     let mut wait = engine::WALK_INTERVAL;
@@ -78,7 +89,9 @@ fn refresh(vol: Shared, mut stale: bool, busy: Arc<AtomicUsize>) {
                 (v.idx.is_empty(), v.idx.sized_like())
             };
             let started = std::time::Instant::now();
+            walk_log(&format!("{root} start"));
             let w = engine::walk(&root, streamed.then_some(&*vol), room);
+            walk_log(&format!("{root} dirs={} failed={} took={}s {}", w.dirs, w.failed, started.elapsed().as_secs(), if w.reliable() { "ok" } else { "rejected" }));
             if w.reliable() {
                 {
                     let mut v = vol.write().unwrap();

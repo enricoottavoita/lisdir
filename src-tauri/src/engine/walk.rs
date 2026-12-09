@@ -65,8 +65,8 @@ pub fn open_walk(root: &str) -> (Volume, bool) {
 /// unreachable share.
 pub struct Walk {
     pub idx: Index,
-    pub(super) dirs: usize,
-    pub(super) failed: usize,
+    pub dirs: usize,
+    pub failed: usize,
 }
 
 impl Walk {

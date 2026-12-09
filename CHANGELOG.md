@@ -10,6 +10,12 @@ when releasing.
 
 ## [Unreleased]
 
+## [0.18.10] - 2026-12-09
+
+### Added
+- Each walk of a network share writes a line to `walk.log` in the data folder when it starts and when it ends (folders
+  read, folders that failed, time taken, kept or rejected), so a share whose results stop updating shows why.
+
 ## [0.18.9] - 2026-12-09
 
 ### Fixed
