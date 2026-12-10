@@ -194,6 +194,9 @@ cargo build --release
 - I diritti di amministratore servono una volta, per configurare l'helper elevato; poi la barra non li richiede.
 - Se l'helper si ferma, lisdir lo riavvia entro 10 secondi; nel frattempo i dischi locali non si possono cercare. Un
   panic dell'helper viene scritto in `%LOCALAPPDATA%\lisdir\helper.log`.
+- Ogni scansione di una cartella di rete scrive una riga in `%LOCALAPPDATA%\lisdir\walk.log` quando inizia e quando
+  finisce (tenuta, scartata perché troppe cartelle non si leggevano, o abbandonata dopo 3 ore). Il file non viene mai
+  accorciato: cresce di circa 2 KB al giorno.
 - La prima scansione di un disco locale legge un record per file per raccogliere dimensioni e date: circa 11 secondi in
   più per milione di file, una volta per disco (e di nuovo se cambia il formato della cache).
 - Non si possono ancora ordinare i risultati per dimensione o data, e `size:` non trova le cartelle.

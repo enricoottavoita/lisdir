@@ -228,6 +228,9 @@ does all of this in CI and publishes a GitHub release.
 - Setting up the elevated helper needs administrator rights once; after that the bar needs none.
 - If the helper dies, lisdir starts it again within 10 seconds; local disks cannot be searched in between. A panic in
   the helper is logged in `%LOCALAPPDATA%\lisdir\helper.log`.
+- Each walk of a network folder writes a line to `%LOCALAPPDATA%\lisdir\walk.log` when it starts and when it ends
+  (kept, rejected because too many folders could not be read, or abandoned after 3 hours). The file is never trimmed;
+  it grows by about 2 KB a day.
 - The first scan of a local disk reads one file record per file to collect sizes and times; that takes about 11
   seconds more per million files, once per disk (and again whenever the cache format changes).
 - There is no way yet to sort results by size or date, and `size:` does not match folders.

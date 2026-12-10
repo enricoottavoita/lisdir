@@ -45,6 +45,10 @@ unelevated, and every feature ships with a test or a measured check.
       **hide from results** rules (`node_modules`, `.git`, caches) (0.16)
 - [x] Index non-NTFS local disks (USB sticks, exFAT/FAT) by walking them; results are kept while the drive is
       unplugged (0.16)
+- [x] The helper is started again within 10 seconds when it dies, and its panics go to `helper.log` (0.18.6)
+- [x] The first search after a pause no longer waits for Windows to page the helper's index back in (0.18.9)
+- [x] Network walks logged to `walk.log` (0.18.10); a walk stuck on a share that stopped answering is given up after
+      3 hours, and the changes a share reports during a walk apply at once (0.18.11)
 
 ## 0.18 — search window
 - [x] Persistent search window that stays open to compare files (first version: `Ctrl+W`, tray menu)
@@ -61,7 +65,8 @@ unelevated, and every feature ships with a test or a measured check.
 - [ ] Tell the user when settings cannot be saved (the settings window shows the error; other places do not yet)
 - [x] State the memory of the running helper and UI in the README (0.17.8, a few minutes after the start: helper
       126 MB private, UI 110 MB, counting two disks it scans itself)
-- [ ] Measure the helper and the window again after hours of use, to see that the memory stays flat
+- [x] Measure the helper again after long use: 141 MB private after 13 days, as at the start (0.18.9)
+- [ ] Find the cause of the helper's rare `0xC0000409` crash: Windows now keeps a dump in `C:\CrashDumps\lisdir`
 
 ## Other PCs — next
 - [ ] Limit how often a paired PC may ask, and the connections waiting at once
