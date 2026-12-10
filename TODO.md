@@ -49,6 +49,8 @@ unelevated, and every feature ships with a test or a measured check.
 - [x] The first search after a pause no longer waits for Windows to page the helper's index back in (0.18.9)
 - [x] Network walks logged to `walk.log` (0.18.10); a walk stuck on a share that stopped answering is given up after
       3 hours, and the changes a share reports during a walk apply at once (0.18.11)
+- [x] Equal names ranked: most recently modified first, then fewer folders deep, copies inside package and cache
+      folders last (0.18.12)
 
 ## 0.18 — search window
 - [x] Persistent search window that stays open to compare files (first version: `Ctrl+W`, tray menu)

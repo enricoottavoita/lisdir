@@ -10,6 +10,14 @@ when releasing.
 
 ## [Unreleased]
 
+## [0.18.12] - 2026-12-10
+
+### Changed
+- Many results with the same name (1,500 folders called `src`) are no longer listed in no particular order: the one
+  modified most recently comes first, then the ones fewer folders deep, and copies inside package and cache folders
+  (`node_modules`, `.venv`, `site-packages`, `vendor`, `.git`, `__pycache__`, `target`…) come last. Search is as fast
+  as before.
+
 ## [0.18.11] - 2026-12-09
 
 ### Fixed

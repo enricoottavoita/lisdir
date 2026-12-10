@@ -563,6 +563,20 @@ fn names_that_begin_with_the_words_come_before_loose_matches() {
     assert_eq!(ids, [5, 4, 6]);
 }
 
+/// 1,500 folders called `src` all match `src` exactly: the one you touched lately comes first, a copy inside a
+/// package folder last.
+#[test]
+fn equal_names_put_recent_first_and_package_copies_last() {
+    let today = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() as i64;
+    let mut i = Index::new();
+    for (id, parent, name, time) in [(1, 0, "app", NOW), (2, 1, "src", NOW), (3, 1, "node_modules", NOW), (4, 3, "pkg", NOW),
+        (5, 4, "src", today), (6, 1, "old", NOW), (7, 6, "src", today)] {
+        i.insert(id, Entry::new(parent, name.into(), true, time));
+    }
+    let ids = search(&i, &q("src"), 10).iter().map(|h| h.1).collect::<Vec<_>>();
+    assert_eq!(ids, [7, 2, 5]);
+}
+
 /// An index sized at load grows by small steps: doubling its vectors for a few new files would hold as much memory
 /// again as the whole index.
 #[test]
@@ -622,7 +636,7 @@ fn bench_real_cache() {
     }
     println!("read + build in memory: {} entries in {:.0} ms (raw files only, no cache validation)", idx.len(), ms(t.elapsed()));
 
-    let queries = ["a", "re", "rep", "report", "rapporto 2024", "ext:pdf", "date:week", "size:>100mb", r"docs\ report", "zzzqq"];
+    let queries = ["a", "re", "src", "rep", "report", "rapporto 2024", "ext:pdf", "date:week", "size:>100mb", r"docs\ report", "zzzqq"];
     for qs in queries {
         let query = q(qs);
         let mut times = vec![];

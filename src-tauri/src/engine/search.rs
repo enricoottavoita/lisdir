@@ -131,6 +131,26 @@ pub(super) fn matches(q: &Query, idx: &Index, i: usize) -> Option<f32> {
     Some(base + tier + name_bonus(name, &q.terms, e.is_dir))
 }
 
+/// Folders that hold other people's copies of a name (`src` in every package): a match inside one goes after the rest.
+const NOISE: [&str; 12] =
+    ["node_modules", ".venv", "venv", "site-packages", "vendor", "sub-vendors", ".git", "__pycache__", "target", ".cache", "#recycle", "$recycle.bin"];
+
+/// Between -1.2 and 1: up to 1 for being modified recently (half after a week), minus 0.02 a folder level, minus 1
+/// below a `NOISE` folder. Less than what one letter of a name match is worth, so it only orders equal names.
+fn tie_break(idx: &Index, i: usize, now: i64) -> f32 {
+    let e = idx.rec_at(i);
+    let (mut parent, days) = (e.parent, (now - e.time).max(0) as f32 / 86_400.0);
+    let (mut t, mut noisy) = (1.0 / (1.0 + days / 7.0), false);
+    // capped: a parent chain can loop (an NTFS root is its own parent, and an index read mid-change may hold a cycle)
+    for _ in 0..64 {
+        let Some(i) = idx.position(parent) else { break };
+        t -= 0.02;
+        noisy |= NOISE.iter().any(|n| eq_fold(idx.name_at(i), n, idx.is_ascii_at(i)));
+        parent = idx.parent_at(i);
+    }
+    if noisy { t - 1.0 } else { t }
+}
+
 /// Added to the score of a folder (and of an app) found by name, so that they come before the files. Far more than any
 /// name match is worth (a whole word typed in order scores about 200), and small enough for `f32` to keep the order
 /// among the folders themselves.
@@ -198,6 +218,7 @@ pub fn search(idx: &Index, q: &Query, limit: usize) -> Vec<(f32, u64)> {
         hits
     };
     let need = q.terms.iter().fold(0, |m, t| m | letter_bits(t));
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
     // a short query matches most of the disk: prune now and then and ignore what cannot beat the kept ones
     let scan = |range: std::ops::Range<usize>| {
         let (mut hits, mut floor) = (Vec::with_capacity(limit * 8), f32::NEG_INFINITY);
@@ -206,7 +227,12 @@ pub fn search(idx: &Index, q: &Query, limit: usize) -> Vec<(f32, u64)> {
             if idx.lacks(i, need) {
                 continue;
             }
-            let Some(s) = matches(q, idx, i) else { continue };
+            let Some(mut s) = matches(q, idx, i) else { continue };
+            // many names alike (1,500 folders called `src`) score the same: break the tie, but walk the parents only
+            // for a name the query begins, that can still make the cut
+            if s >= BEGINS && !q.terms.is_empty() && s + 1.0 >= floor {
+                s += tie_break(idx, i, now);
+            }
             if s < floor {
                 continue;
             }
