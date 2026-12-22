@@ -52,6 +52,7 @@ unelevated, and every feature ships with a test or a measured check.
 - [x] Equal names ranked: most recently modified first, then fewer folders deep, copies inside package and cache
       folders last (0.18.12)
 - [x] A share written to all the time is walked when due; an unreachable folder is retried less and less often (0.18.13)
+- [x] Status report in the tray menu (0.18.14)
 
 ## 0.18 — search window
 - [x] Persistent search window that stays open to compare files (first version: `Ctrl+W`, tray menu)
@@ -64,7 +65,8 @@ unelevated, and every feature ships with a test or a measured check.
 ## 0.19 — diagnostics
 - [ ] **"Why can't I find this?"** — give a path or file name and explain: not on an indexed disk, excluded,
       unsupported file system, helper not running, network folder not yet walked, and how to fix it
-- [ ] About page: item counts, per-volume status, last walk times, and a small built-in speed test
+- [x] Status report (tray menu → Status…): helper up, item counts, each network folder's last walk and failures (0.18.14)
+- [ ] Per-disk item counts from the helper, and a small built-in speed test, in the status report
 - [ ] Tell the user when settings cannot be saved (the settings window shows the error; other places do not yet)
 - [x] State the memory of the running helper and UI in the README (0.17.8, a few minutes after the start: helper
       126 MB private, UI 110 MB, counting two disks it scans itself)

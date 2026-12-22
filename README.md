@@ -61,6 +61,9 @@ Written in Rust, with a native Win32 and Direct2D interface. MIT licensed.
 - **Updates.** The tray menu offers a new version when one is published and installs it after you click, checking
   its SHA-256 first (a portable copy updates itself in place). This check is the only internet request lisdir
   makes, and it can be turned off in the settings.
+- **Status.** Tray menu → **Status…** opens a plain report in Notepad: whether the helper runs and how many items it
+  holds, and for each network folder its items, its last full walk, and whether it cannot be reached or was last
+  walked more than a day ago.
 - **No admin UI.** The bar runs as a normal user; only a small background helper is elevated.
 - **English and Italian.** The language follows your Windows display language, or choose it in the settings (for
   tests, `LISDIR_LANG=it` or `en` also works). The installer is translated too.
@@ -129,6 +132,7 @@ folders itself, because only your user session has your credentials and drive ma
 | `src-tauri/src/tray.rs` | The tray icon and its menu, the global shortcut |
 | `src-tauri/src/fmt.rs` | Sizes, counts and highlights as text, shared by the windows |
 | `src-tauri/src/handoff.rs` | Hands a value from a worker thread to a window as a posted message |
+| `src-tauri/src/status.rs` | The status report of the tray menu, read back from `walk.log` |
 | `src-tauri/src/gfx.rs` | The colour themes and the Direct2D drawing shared by the windows |
 
 ## Build

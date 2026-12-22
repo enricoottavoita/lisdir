@@ -10,6 +10,13 @@ when releasing.
 
 ## [Unreleased]
 
+## [0.18.14] - 2026-12-22
+
+### Added
+- Tray menu → **Status…**: a report in Notepad that says whether the helper runs and how many items it holds, and for
+  each network folder its items, its last full walk and how long it took, and in capitals when it cannot be reached
+  or was last walked more than a day ago.
+
 ## [0.18.13] - 2026-12-22
 
 ### Fixed

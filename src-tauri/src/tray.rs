@@ -95,7 +95,7 @@ pub fn start(s: &Settings) {
 }
 
 unsafe fn menu(h: HWND) {
-    let (open, type_search, autostart, settings, roots, update, install, exit, window) = (1, 2, 3, 4, 5, 6, 7, 8, 9);
+    let (open, type_search, autostart, settings, roots, update, install, exit, window, status) = (1, 2, 3, 4, 5, 6, 7, 8, 9, 10);
     let m = CreatePopupMenu();
     let add = |id: usize, text: &str, flags: u32| AppendMenuW(m, MF_STRING | flags, id, wide(text).as_ptr());
     let check = |on: bool| if on { MF_CHECKED } else { MF_UNCHECKED };
@@ -106,6 +106,7 @@ unsafe fn menu(h: HWND) {
     add(autostart, t("Start with Windows", "Avvia con Windows"), check(crate::autostart()));
     add(settings, t("Settings…", "Impostazioni…"), 0);
     add(roots, t("Network folders…", "Cartelle di rete…"), 0);
+    add(status, t("Status…", "Stato…"), 0);
     let state = UPDATE.lock().unwrap().clone();
     let (text, enabled) = state.unwrap_or((t("Check for updates…", "Controlla aggiornamenti…").to_string(), true));
     add(update, &text, if enabled { 0 } else { MF_GRAYED });
@@ -131,6 +132,7 @@ unsafe fn menu(h: HWND) {
         p if p == autostart => crate::set_autostart(!crate::autostart()),
         p if p == settings => crate::prefs::open(),
         p if p == roots => crate::edit_roots(),
+        p if p == status => { std::thread::spawn(crate::show_status); }
         p if p == update => { std::thread::spawn(crate::update_clicked); }
         p if p == install => service::request_install(),
         p if p == exit => quit(),

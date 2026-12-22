@@ -85,6 +85,9 @@ Togli un PC dall'elenco nelle impostazioni e smette subito di ricevere risposte.
 **Aggiornamenti.** Il menu dell'icona propone la nuova versione quando viene pubblicata e la installa dopo il tuo clic,
   dopo aver verificato lo SHA-256 (una copia portatile si aggiorna da sola, restando portatile). Questo controllo è
   l'unica richiesta internet che lisdir fa, e si può spegnere nelle impostazioni.
+- **Stato.** Menu dell'icona → **Stato…** apre un rapporto nel Blocco note: se il servizio elevato è attivo e quanti
+  elementi contiene, e per ogni cartella di rete gli elementi, l'ultimo percorso completo e se non è raggiungibile o
+  non viene percorsa da più di un giorno.
 - **Interfaccia senza privilegi di amministratore.** La barra gira come utente normale; solo un piccolo
   programma in background è elevato.
 - **Italiano e inglese.** La lingua segue quella di Windows, oppure si sceglie nelle impostazioni.

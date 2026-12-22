@@ -50,6 +50,10 @@ impl Clock {
     }
 
     /// A unix time as local "2026-11-02 08:49"; empty when unknown (0).
+    pub fn now(&self) -> i64 {
+        self.now
+    }
+
     pub fn stamp(&self, t: i64) -> String {
         if t <= 0 {
             return String::new();

@@ -13,6 +13,7 @@ mod query;
 mod rules;
 mod service;
 mod settings;
+mod status;
 mod fmt;
 mod tray;
 mod typesearch;
@@ -435,6 +436,20 @@ fn wait_for_exit(pid: u32) {
             WaitForSingleObject(h, 10_000);
             CloseHandle(h);
         }
+    }
+}
+
+/// Write the status report (see `status`) next to the caches and open it in Notepad.
+fn show_status() {
+    let network: Vec<(String, usize)> = app().network.read().unwrap().iter().map(|v| {
+        let v = v.read().unwrap();
+        (v.root.clone(), v.idx.len())
+    }).collect();
+    let log = std::fs::read_to_string(engine::data_dir().join("walk.log")).unwrap_or_default();
+    let text = status::report(&Clock::system(), service::query("").map(|r| (r.count, r.busy)), &network, &log);
+    let f = engine::data_dir().join("status.txt");
+    if std::fs::write(&f, text.replace('\n', "\r\n")).is_ok() {
+        let _ = std::process::Command::new("notepad").arg(f).spawn();
     }
 }
 
