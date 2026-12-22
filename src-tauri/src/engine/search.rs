@@ -131,9 +131,12 @@ pub(super) fn matches(q: &Query, idx: &Index, i: usize) -> Option<f32> {
     Some(base + tier + name_bonus(name, &q.terms, e.is_dir))
 }
 
-/// Folders that hold other people's copies of a name (`src` in every package): a match inside one goes after the rest.
-const NOISE: [&str; 12] =
-    ["node_modules", ".venv", "venv", "site-packages", "vendor", "sub-vendors", ".git", "__pycache__", "target", ".cache", "#recycle", "$recycle.bin"];
+/// Folders that hold other people's copies of a name (`src` in every package, every browser extension): a match inside
+/// one goes after the rest. So does one inside a folder named `name@version`, as package caches name them (Go, pnpm).
+const NOISE: [&str; 19] = [
+    "node_modules", ".venv", "venv", "site-packages", "vendor", "sub-vendors", ".git", "__pycache__", "target", ".cache",
+    "#recycle", "$recycle.bin", "appdata", ".cargo", ".rustup", ".nuget", ".gradle", ".m2", "testdata",
+];
 
 /// Between -1.2 and 1: up to 1 for being modified recently (half after a week), minus 0.02 a folder level, minus 1
 /// below a `NOISE` folder. Less than what one letter of a name match is worth, so it only orders equal names.
@@ -145,7 +148,8 @@ fn tie_break(idx: &Index, i: usize, now: i64) -> f32 {
     for _ in 0..64 {
         let Some(i) = idx.position(parent) else { break };
         t -= 0.02;
-        noisy |= NOISE.iter().any(|n| eq_fold(idx.name_at(i), n, idx.is_ascii_at(i)));
+        let name = idx.name_at(i);
+        noisy |= name.contains('@') || NOISE.iter().any(|n| eq_fold(name, n, idx.is_ascii_at(i)));
         parent = idx.parent_at(i);
     }
     if noisy { t - 1.0 } else { t }

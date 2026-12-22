@@ -75,7 +75,7 @@ fn walk_log(what: &str) {
 
 fn refresh(vol: Shared, mut stale: bool, busy: Arc<AtomicUsize>) {
     let root = vol.read().unwrap().root.clone();
-    let mut wait = engine::WALK_INTERVAL;
+    let (mut wait, mut failures) = (engine::WALK_INTERVAL, 0);
     // started before a walk, so that what changes during it is not missed
     let mut changes = engine::watch(&root);
     let mut reports = engine::reported(&root); // it may accept a watch and never report anything
@@ -99,7 +99,7 @@ fn refresh(vol: Shared, mut stale: bool, busy: Arc<AtomicUsize>) {
             }
             // A walk can take long: what changes meanwhile is applied at once, and again once the walk's index replaces
             // the old one (the walk may have read that folder before the change).
-            let (mut during, mut overflow) = (std::collections::HashSet::new(), false);
+            let mut during = std::collections::HashSet::new();
             let w = loop {
                 match done.recv_timeout(std::time::Duration::from_secs(5)) {
                     Ok(w) => break Some(w),
@@ -114,16 +114,19 @@ fn refresh(vol: Shared, mut stale: bool, busy: Arc<AtomicUsize>) {
                         engine::set_reported(&root);
                     }
                     match c {
+                        // past that many, the rest waits for the next walk: walking again at once would never end on a
+                        // share that is written to all the time
                         Some(p) if during.len() < engine::MAX_CHANGES => {
                             engine::refresh_path(&vol, &p);
                             during.insert(p);
                         }
-                        _ => overflow = true,
+                        _ => {}
                     }
                 }
             };
             match w {
                 Some(w) if w.reliable() => {
+                    failures = 0;
                     walk_log(&format!("{root} dirs={} failed={} took={}s ok", w.dirs, w.failed, started.elapsed().as_secs()));
                     {
                         let mut v = vol.write().unwrap();
@@ -136,17 +139,16 @@ fn refresh(vol: Shared, mut stale: bool, busy: Arc<AtomicUsize>) {
                     let _ = engine::save_shared(&vol);
                     let watched = reports && changes.is_some();
                     wait = engine::next_walk(if watched { engine::WATCHED_WALK_INTERVAL } else { engine::WALK_INTERVAL }, started.elapsed());
-                    if overflow {
-                        wait = std::time::Duration::ZERO; // too much changed during the walk to follow: walk again
-                    }
                 }
                 w => {
                     walk_log(&match w {
                         Some(w) => format!("{root} dirs={} failed={} took={}s rejected", w.dirs, w.failed, started.elapsed().as_secs()),
                         None => format!("{root} abandoned after {}s", started.elapsed().as_secs()),
                     });
-                    // share offline, drive unplugged or a walk that hung: keep the old results (and cache) and retry soon
-                    wait = engine::RETRY_INTERVAL;
+                    // share offline, drive unplugged or a walk that hung: keep the old results (and cache) and retry,
+                    // less and less often while it stays away
+                    wait = engine::retry_after(failures);
+                    failures += 1;
                 }
             }
             busy.fetch_sub(1, Ordering::SeqCst);
@@ -154,6 +156,9 @@ fn refresh(vol: Shared, mut stale: bool, busy: Arc<AtomicUsize>) {
         let due = std::time::Instant::now() + wait;
         loop {
             let left = due.saturating_duration_since(std::time::Instant::now());
+            if left.is_zero() {
+                break; // due: a share that never stops reporting changes is walked all the same
+            }
             let Some(rx) = &changes else {
                 std::thread::sleep(left);
                 break;

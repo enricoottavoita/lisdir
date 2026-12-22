@@ -292,6 +292,12 @@ fn walk_skips_and_hides() {
 }
 
 #[test]
+fn a_missing_drive_is_retried_less_and_less_often() {
+    let mins: Vec<u64> = (0..8).map(|n| retry_after(n).as_secs() / 60).collect();
+    assert_eq!(mins, [1, 2, 4, 8, 16, 32, 32, 32]);
+}
+
+#[test]
 fn a_walk_past_its_deadline_is_not_trusted() {
     let root = std::env::temp_dir().join("lisdir_late_walk");
     std::fs::create_dir_all(root.join("a/b")).unwrap();
@@ -570,11 +576,12 @@ fn equal_names_put_recent_first_and_package_copies_last() {
     let today = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() as i64;
     let mut i = Index::new();
     for (id, parent, name, time) in [(1, 0, "app", NOW), (2, 1, "src", NOW), (3, 1, "node_modules", NOW), (4, 3, "pkg", NOW),
-        (5, 4, "src", today), (6, 1, "old", NOW), (7, 6, "src", today)] {
+        (5, 4, "src", today), (6, 1, "old", NOW), (7, 6, "src", today), (8, 1, "protobuf@v1.36", NOW), (9, 8, "src", today)] {
         i.insert(id, Entry::new(parent, name.into(), true, time));
     }
     let ids = search(&i, &q("src"), 10).iter().map(|h| h.1).collect::<Vec<_>>();
-    assert_eq!(ids, [7, 2, 5]);
+    assert_eq!(ids[..2], [7, 2]);
+    assert!(ids[2..].contains(&5) && ids[2..].contains(&9));
 }
 
 /// An index sized at load grows by small steps: doubling its vectors for a few new files would hold as much memory

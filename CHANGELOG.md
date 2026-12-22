@@ -10,6 +10,19 @@ when releasing.
 
 ## [Unreleased]
 
+## [0.18.13] - 2026-12-22
+
+### Fixed
+- A network share written to all the time (a program saving files on the NAS every second) was never walked again:
+  the wait for the next walk ended only at a quiet moment, which never came. The walk is now made when it is due, and
+  many changes during a walk no longer start another walk at once.
+- A network folder that cannot be reached (an unplugged drive) was retried every minute for days, adding two lines a
+  minute to `walk.log`. It is now retried after 1, 2, 4… up to 32 minutes.
+
+### Changed
+- Equal names: copies inside `AppData`, the Cargo, NuGet, Gradle and Maven caches, `testdata` folders and package
+  folders named `name@version` (Go modules, pnpm) also come after your own folders.
+
 ## [0.18.12] - 2026-12-10
 
 ### Changed

@@ -48,6 +48,12 @@ pub fn set_reported(root: &str) {
     let _ = std::fs::write(cache_path(root).with_extension("watch"), b"");
 }
 
+/// The wait before retrying a walk that failed `failures` times in a row: a minute, doubled each time up to about half
+/// an hour, so a drive that is gone for days is not tried 1,440 times a day.
+pub fn retry_after(failures: u32) -> Duration {
+    RETRY_INTERVAL * 2u32.pow(failures.min(5))
+}
+
 /// A walk still running after this is given up and started again (see `walk`).
 pub const WALK_LIMIT: Duration = Duration::from_secs(3 * 3600);
 

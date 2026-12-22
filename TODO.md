@@ -51,6 +51,7 @@ unelevated, and every feature ships with a test or a measured check.
       3 hours, and the changes a share reports during a walk apply at once (0.18.11)
 - [x] Equal names ranked: most recently modified first, then fewer folders deep, copies inside package and cache
       folders last (0.18.12)
+- [x] A share written to all the time is walked when due; an unreachable folder is retried less and less often (0.18.13)
 
 ## 0.18 — search window
 - [x] Persistent search window that stays open to compare files (first version: `Ctrl+W`, tray menu)
