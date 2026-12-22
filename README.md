@@ -218,8 +218,10 @@ does all of this in CI and publishes a GitHub release.
 
 ## Limitations and roadmap
 
-- Local disks are read from the MFT only when they are NTFS; other local file systems (exFAT, FAT) are walked, which
-  is slower to build and does not see changes until the next refresh. ReFS volumes and optical drives are not indexed.
+- Local disks are read from the MFT only when they are NTFS; other local file systems (exFAT, FAT) are walked like a
+  network folder: the first index takes longer to build, changes arrive through the change notifications Windows
+  sends for the disk, and a walk every 10 minutes (every hour once the disk has reported a change) catches what they
+  miss. ReFS volumes and optical drives are not indexed.
 - A network server does not report everything: a change it keeps quiet about (some NAS, for files written by the NAS
   itself) appears at the next walk, up to an hour later on a share that otherwise reports its changes.
 - Sizes and times on local disks come from the NTFS file records. A file whose data attribute sits in an extension

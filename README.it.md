@@ -183,8 +183,9 @@ cargo build --release
 ## Limiti
 
 - I dischi locali si leggono dalla MFT solo se sono NTFS; gli altri file system locali (exFAT, FAT) vengono scansionati
-  cartella per cartella, e le modifiche compaiono al prossimo aggiornamento. I volumi ReFS e le unità ottiche non sono
-  indicizzati.
+  cartella per cartella come una cartella di rete: il primo indice richiede più tempo, le modifiche arrivano con le
+  notifiche che Windows invia per quel disco, e una nuova scansione ogni 10 minuti (ogni ora, dopo che il disco ha
+  segnalato una modifica) recupera quello che sfugge. I volumi ReFS e le unità ottiche non sono indicizzati.
 - Un server di rete non segnala tutto: una modifica che tace (alcuni NAS, per i file scritti dal NAS stesso) compare
   alla scansione successiva, fino a un'ora dopo su una condivisione che di solito le segnala.
 - Una cartella di rete alla primissima scansione mostra risultati parziali finché non è finita (minuti per una
