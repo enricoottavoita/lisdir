@@ -55,4 +55,13 @@ pub fn sample_volume() -> Volume {
 }
 
 #[cfg(test)]
+pub fn sample_cycle_volume() -> Volume {
+    use index::Entry;
+    let mut v = sample_volume();
+    v.idx.insert(20, Entry::new(21, "zed-broken.exe".into(), false, 1_700_000_000));
+    v.idx.insert(21, Entry::new(20, "bad-parent".into(), true, 1_700_000_000));
+    v.idx.insert(22, Entry::new(1, "zed.exe".into(), false, 1_700_000_000));
+    v
+}
+#[cfg(test)]
 mod tests;

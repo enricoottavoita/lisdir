@@ -10,6 +10,9 @@ when releasing.
 
 ## [Unreleased]
 
+### Fixed
+- Prevent unbounded memory growth when resolving cyclic NTFS file ancestry during search.
+
 ## [0.18.14] - 2026-12-22
 
 ### Added
