@@ -63,7 +63,7 @@ pub(super) fn prune_with(idx: &mut Index, root: &str, act: &rules::Active) {
         }
         for &c in chain.iter().rev() {
             let path = (need_path && idx.is_dir_at(c)).then(|| full_path(idx, idx.frn_at(c), root).to_lowercase());
-            base = Verdict::of(act, &idx.name_at(c).to_lowercase(), path.as_deref(), base);
+            base = if path.as_deref() == Some("") { Verdict::Skip } else { Verdict::of(act, &idx.name_at(c).to_lowercase(), path.as_deref(), base) };
             memo[c] = Some(base);
         }
     }
@@ -144,9 +144,10 @@ pub(super) fn apply_with(v: &mut Volume, changes: Vec<Change>, next_usn: i64, ac
                     };
                     let path = ((act.skip.has_paths() || act.hide.has_paths()) && is_dir).then(|| {
                         let base = if v.idx.contains_key(&parent) { full_path(&v.idx, parent, &v.root) } else { v.root.clone() };
-                        format!("{base}\\{}", e.name).to_lowercase()
+                        if base.is_empty() { String::new() } else { format!("{base}\\{}", e.name).to_lowercase() }
                     });
-                    match Verdict::of(act, &e.name.to_lowercase(), path.as_deref(), parent_state) {
+                    let verdict = if path.as_deref() == Some("") { Verdict::Skip } else { Verdict::of(act, &e.name.to_lowercase(), path.as_deref(), parent_state) };
+                    match verdict {
                         Verdict::Skip => {
                             if let Some(old) = v.idx.remove(&frn) {
                                 add_up(&mut v.idx, old.parent, -(old.size as i64));

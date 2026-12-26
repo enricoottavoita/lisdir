@@ -88,9 +88,11 @@ pub fn search_volumes(vols: &Volumes, q: &Query, limit: usize) -> Vec<Hit> {
     let mut hits = vec![];
     for vol in vols.read().unwrap().iter() {
         let v = vol.read().unwrap();
-        hits.extend(engine::search(&v.idx, q, limit).into_iter().map(|(score, f)| {
+        hits.extend(engine::search(&v.idx, q, limit).into_iter().filter_map(|(score, f)| {
             let rec = v.idx.at(&f);
-            Hit::new(v.idx.name(&f).unwrap_or_default().to_string(), engine::full_path(&v.idx, f, &v.root), rec.is_dir, score).with_size(rec.size).with_time(rec.time)
+            let path = engine::full_path(&v.idx, f, &v.root);
+            if path.is_empty() { return None; }
+            Some(Hit::new(v.idx.name(&f).unwrap_or_default().to_string(), path, rec.is_dir, score).with_size(rec.size).with_time(rec.time))
         }));
     }
     hits.sort_by(|a, b| b.score.total_cmp(&a.score));
@@ -285,6 +287,17 @@ mod tests {
         assert_eq!(request("M	many	x").0, 20);
         assert_eq!(request(""), (20, String::new())); // a status probe
         assert_eq!(request("M	5"), (20, String::new())); // no text: nothing to search
+    }
+
+    #[test]
+    fn search_excludes_irrecoverable_paths() {
+        let vols: Volumes = Arc::new(RwLock::new(vec![Arc::new(RwLock::new(engine::sample_cycle_volume()))]));
+        let q = Query::parse("zed", &Clock::system());
+        for _ in 0..100 {
+            let hits = search_volumes(&vols, &q, 20);
+            assert_eq!(hits.len(), 1);
+            assert_eq!(hits[0].path, r"C:\Docs\zed.exe");
+        }
     }
 
     #[test]

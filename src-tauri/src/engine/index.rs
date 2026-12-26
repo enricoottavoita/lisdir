@@ -506,9 +506,23 @@ pub(super) fn unix32(t: i64) -> u32 {
     t.clamp(0, u32::MAX as i64) as u32
 }
 
+/// Returns an empty string when an invalid ancestry cannot be safely resolved.
 pub fn full_path(idx: &Index, mut frn: u64, root: &str) -> String {
     let mut parts = vec![];
+    let mut seen = std::collections::HashSet::new();
+    let mut units = root.encode_utf16().count();
     while let Some((e, name)) = idx.get_named(&frn) {
+        // A real NTFS root is its own parent and is not part of a relative path.
+        if e.parent == frn && (frn & 0xFFFF_FFFF_FFFF) == 5 && name == "." {
+            break;
+        }
+        if !seen.insert(frn) {
+            return String::new();
+        }
+        units += 1 + name.encode_utf16().count();
+        if units > 32_767 {
+            return String::new();
+        }
         parts.push(name);
         frn = e.parent;
     }
@@ -524,6 +538,30 @@ pub(super) fn eq_fold(part: &str, lower: &str, ascii: bool) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn full_path_root_record_does_not_loop() {
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let mut idx = Index::new();
+            idx.insert(5, Entry::new(5, ".".into(), true, 0));
+            idx.insert(10, Entry::new(5, "zed.exe".into(), false, 0));
+            let _ = tx.send(full_path(&idx, 10, "C:"));
+        });
+        assert_eq!(rx.recv_timeout(std::time::Duration::from_millis(100)).expect("path traversal must terminate"), r"C:\zed.exe");
+    }
+
+    #[test]
+    fn full_path_rejects_parent_cycle() {
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let mut idx = Index::new();
+            idx.insert(20, Entry::new(21, "a".into(), true, 0));
+            idx.insert(21, Entry::new(20, "b".into(), true, 0));
+            let _ = tx.send(full_path(&idx, 20, "C:"));
+        });
+        assert!(rx.recv_timeout(std::time::Duration::from_millis(100)).expect("path traversal must terminate").is_empty());
+    }
 
     #[test]
     fn index_survives_removals_and_compaction() {
